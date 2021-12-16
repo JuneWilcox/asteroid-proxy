@@ -3,42 +3,30 @@
 
 from starkware.cairo.common.cairo_builtins import HashBuiltin
 from starkware.starknet.common.syscalls import get_caller_address
-
-@storage_var
-func _owner() -> (res: felt):
-end
-
-
-@view
-func get_owner{
-        syscall_ptr : felt*, 
-        pedersen_ptr : HashBuiltin*,
-        range_check_ptr
-    }() -> (res: felt):
-    let (res) = _owner.read()
-    return (res=res)
-end
-
-@view
-func only_owner{
-        syscall_ptr : felt*, 
-        pedersen_ptr : HashBuiltin*,
-        range_check_ptr
-    }():
-    let (owner) = _owner.read()
-    let (caller) = get_caller_address()
-    assert owner = caller
-    return ()
-end
+from contracts.Ownable_base import (
+    Ownable_initializer,
+    Ownable_get_owner,
+    Ownable_transfer_ownership
+)
 
 @constructor
 func constructor{
         syscall_ptr : felt*, 
         pedersen_ptr : HashBuiltin*,
         range_check_ptr
-    }(initial_owner: felt):
-    _owner.write(initial_owner)
+    }(owner: felt):
+    Ownable_initializer(owner)
     return ()
+end
+
+@external
+func get_owner{
+        syscall_ptr : felt*, 
+        pedersen_ptr : HashBuiltin*,
+        range_check_ptr
+    }() -> (owner: felt):
+    let (owner) = Ownable_get_owner()
+    return (owner=owner)
 end
 
 @external
@@ -47,7 +35,6 @@ func transfer_ownership{
         pedersen_ptr : HashBuiltin*,
         range_check_ptr
     }(new_owner: felt) -> (new_owner: felt):
-    only_owner()
-    _owner.write(new_owner)
+    Ownable_transfer_ownership(new_owner)
     return (new_owner=new_owner)
 end
