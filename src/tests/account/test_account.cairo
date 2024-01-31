@@ -2,8 +2,8 @@ use openzeppelin::account::AccountComponent::{InternalTrait, SRC6CamelOnlyImpl};
 use openzeppelin::account::AccountComponent::{OwnerAdded, OwnerRemoved};
 use openzeppelin::account::AccountComponent::{PublicKeyCamelImpl, PublicKeyImpl};
 use openzeppelin::account::AccountComponent;
+use openzeppelin::account::interface::{AccountABIDispatcherTrait, AccountABIDispatcher};
 use openzeppelin::account::interface::{ISRC6, ISRC6_ID};
-use openzeppelin::account::{AccountABIDispatcherTrait, AccountABIDispatcher};
 use openzeppelin::introspection::interface::{ISRC5, ISRC5_ID};
 use openzeppelin::tests::mocks::account_mocks::DualCaseAccountMock;
 use openzeppelin::tests::mocks::erc20_mocks::DualCaseERC20Mock;
@@ -28,6 +28,16 @@ struct SignedTransactionData {
     s: felt252
 }
 
+fn SIGNED_TX_DATA() -> SignedTransactionData {
+    SignedTransactionData {
+        private_key: 1234,
+        public_key: 0x1f3c942d7f492a37608cde0d77b884a5aa9e11d2919225968557370ddb5a5aa,
+        transaction_hash: 0x601d3d2e265c10ff645e1554c435e72ce6721f0ba5fc96f0c650bfc6231191a,
+        r: 0x6c8be1fb0fb5c730fbd7abaecbed9d980376ff2e660dfcd157e158d2b026891,
+        s: 0x76b4669998eb933f44a59eace12b41328ab975ceafddf92602b21eb23e22e35
+    }
+}
+
 //
 // Constants
 //
@@ -38,16 +48,6 @@ fn CLASS_HASH() -> felt252 {
 
 fn ACCOUNT_ADDRESS() -> ContractAddress {
     contract_address_const::<0x111111>()
-}
-
-fn SIGNED_TX_DATA() -> SignedTransactionData {
-    SignedTransactionData {
-        private_key: 1234,
-        public_key: 0x1f3c942d7f492a37608cde0d77b884a5aa9e11d2919225968557370ddb5a5aa,
-        transaction_hash: 0x601d3d2e265c10ff645e1554c435e72ce6721f0ba5fc96f0c650bfc6231191a,
-        r: 0x6c8be1fb0fb5c730fbd7abaecbed9d980376ff2e660dfcd157e158d2b026891,
-        s: 0x76b4669998eb933f44a59eace12b41328ab975ceafddf92602b21eb23e22e35
-    }
 }
 
 //
@@ -541,11 +541,19 @@ fn test__set_public_key() {
 fn assert_event_owner_removed(contract: ContractAddress, removed_owner_guid: felt252) {
     let event = utils::pop_log::<OwnerRemoved>(contract).unwrap();
     assert_eq!(event.removed_owner_guid, removed_owner_guid);
+
+    // Check indexed keys
+    let indexed_keys = array![removed_owner_guid];
+    utils::assert_indexed_keys(event, indexed_keys.span());
 }
 
 fn assert_event_owner_added(contract: ContractAddress, new_owner_guid: felt252) {
     let event = utils::pop_log::<OwnerAdded>(contract).unwrap();
     assert_eq!(event.new_owner_guid, new_owner_guid);
+
+    // Check indexed keys
+    let indexed_keys = array![new_owner_guid];
+    utils::assert_indexed_keys(event, indexed_keys.span());
 }
 
 fn assert_only_event_owner_added(contract: ContractAddress, new_owner_guid: felt252) {

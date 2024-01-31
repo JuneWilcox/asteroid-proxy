@@ -6,17 +6,15 @@
 /// The Account component enables contracts to behave as accounts.
 #[starknet::component]
 mod AccountComponent {
-    use ecdsa::check_ecdsa_signature;
     use openzeppelin::account::interface;
+    use openzeppelin::account::utils::{MIN_TRANSACTION_VERSION, QUERY_VERSION, QUERY_OFFSET};
+    use openzeppelin::account::utils::{execute_calls, is_valid_stark_signature};
     use openzeppelin::introspection::src5::SRC5Component::InternalTrait as SRC5InternalTrait;
     use openzeppelin::introspection::src5::SRC5Component;
     use starknet::account::Call;
     use starknet::get_caller_address;
     use starknet::get_contract_address;
     use starknet::get_tx_info;
-
-    const MIN_TRANSACTION_VERSION: u256 = 1;
-    const QUERY_OFFSET: u256 = 0x100000000000000000000000000000000;
 
     #[storage]
     struct Storage {
@@ -32,11 +30,13 @@ mod AccountComponent {
 
     #[derive(Drop, starknet::Event)]
     struct OwnerAdded {
+        #[key]
         new_owner_guid: felt252
     }
 
     #[derive(Drop, starknet::Event)]
     struct OwnerRemoved {
+        #[key]
         removed_owner_guid: felt252
     }
 
@@ -81,7 +81,7 @@ mod AccountComponent {
                 assert(MIN_TRANSACTION_VERSION <= tx_version, Errors::INVALID_TX_VERSION);
             }
 
-            _execute_calls(calls)
+            execute_calls(calls)
         }
 
         /// Verifies the validity of the signature for the current transaction.
@@ -241,34 +241,8 @@ mod AccountComponent {
         fn _is_valid_signature(
             self: @ComponentState<TContractState>, hash: felt252, signature: Span<felt252>
         ) -> bool {
-            let valid_length = signature.len() == 2_u32;
-
-            if valid_length {
-                check_ecdsa_signature(
-                    hash, self.Account_public_key.read(), *signature.at(0_u32), *signature.at(1_u32)
-                )
-            } else {
-                false
-            }
+            let public_key = self.Account_public_key.read();
+            is_valid_stark_signature(hash, public_key, signature)
         }
-    }
-
-    fn _execute_calls(mut calls: Array<Call>) -> Array<Span<felt252>> {
-        let mut res = ArrayTrait::new();
-        loop {
-            match calls.pop_front() {
-                Option::Some(call) => {
-                    let _res = _execute_single_call(call);
-                    res.append(_res);
-                },
-                Option::None(_) => { break (); },
-            };
-        };
-        res
-    }
-
-    fn _execute_single_call(call: Call) -> Span<felt252> {
-        let Call{to, selector, calldata } = call;
-        starknet::call_contract_syscall(to, selector, calldata.span()).unwrap()
     }
 }
